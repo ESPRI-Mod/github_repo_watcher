@@ -170,6 +170,32 @@ def test_generate_skips_existing_term_with_different_filename_project(tmp_path):
     assert len(report.project_existed) == 1
 
 
+def test_generate_prefills_drs_name_with_term_id_transforms(tmp_path):
+    """When term_id_transforms changed the term name, CV data lookup should still find the original key."""
+    existing_sample = {
+        "@context": "000_context.jsonld",
+        "id": "existing",
+        "type": "nominal_resolution",
+        "drs_name": "existing",
+        "description": "sample",
+    }
+    universe = _make_universe(tmp_path, "nominal_resolution", {"existing": existing_sample})
+    project_repo = _make_project_repo(tmp_path, "nominal_resolution")
+    # Term name is "100-km" (after transform), but CV data key is "100 km" (original)
+    missing = {Term(name="100-km", collection="nominal_resolution")}
+    report = generate_missing_terms(
+        missing_terms=missing,
+        universe_repo=universe,
+        project_repos=[project_repo],
+        project_name="cmip6",
+        universe_type_overrides={"nominal_resolution": "nominal_resolution"},
+        source_term_data={"nominal_resolution": {"100 km": {"_value": "desc", "_key": "100 km"}}},
+        term_id_transforms={"nominal_resolution": [{"pattern": " ", "replace": "-"}]},
+    )
+    assert len(report.universe_to_create) == 1
+    assert report.universe_to_create[0].content["drs_name"] == "100 km"
+
+
 def test_generate_detects_updates(tmp_path):
     existing = {"@context": "000_context.jsonld", "id": "gn", "type": "model", "description": "old"}
     universe = _make_universe(tmp_path, "model", {"gn": existing})

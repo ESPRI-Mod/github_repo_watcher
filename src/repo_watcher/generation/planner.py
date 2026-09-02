@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from repo_watcher.config.schema import MultiStepConfig, TermOverrideConfig
+from repo_watcher.config.schema import MultiStepConfig, TermIdTransform, TermOverrideConfig
 from repo_watcher.domain import Term
 from repo_watcher.generation.context import CONTEXT_FILENAME, detect_collection_mapping, detect_field_references
 from repo_watcher.generation.multi_step import handle_multi_step_term
@@ -51,6 +51,7 @@ def generate_missing_terms(
     source_term_data: dict[str, dict[str, dict]] | None = None,
     extra_field_values: dict[tuple[str, str], dict[str, str]] | None = None,
     update_terms: dict[tuple[str, str], dict[str, tuple[str, str]]] | None = None,
+    term_id_transforms: dict[str, list[TermIdTransform]] | None = None,
 ) -> GenerationReport:
     """Plan the generation of JSON files for missing terms in both repos.
 
@@ -156,6 +157,16 @@ def generate_missing_terms(
             if not cv_data:
                 for cv_key in cv_collection:
                     if cv_key.lower() == term.name.lower():
+                        cv_data = cv_collection[cv_key]
+                        cv_original_key = cv_key
+                        break
+            # Transform-aware fallback: apply term_id_transforms to CV keys
+            if not cv_data and term_id_transforms and term.collection in term_id_transforms:
+                for cv_key in cv_collection:
+                    transformed = cv_key
+                    for rule in term_id_transforms[term.collection]:
+                        transformed = transformed.replace(rule["pattern"], rule["replace"])
+                    if transformed.lower() == term.name.lower():
                         cv_data = cv_collection[cv_key]
                         cv_original_key = cv_key
                         break

@@ -169,6 +169,7 @@ def collect_and_generate(
         source_term_data=source_term_data or None,
         extra_field_values=all_source_field_values or None,
         update_terms=update_terms,
+        term_id_transforms=merged.term_id_transforms or None,
     )
     if report.universe_to_create or report.universe_to_update:
         report.changed_by["universe"].add("generic")

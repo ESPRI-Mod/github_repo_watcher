@@ -95,7 +95,7 @@ checks:
     term_id_transforms:
       nominal_resolution:
         - pattern: " "
-          replace: ""
+          replace: "-"
     term_overrides:
       tracking_id:
         "hdl:21.14100/.*":
