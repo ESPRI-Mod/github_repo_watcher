@@ -94,8 +94,10 @@ checks:
       - license
     term_id_transforms:
       nominal_resolution:
+        # Universe and registry spell these without a separator: "100 km" -> "100km",
+        # "1x1 degree" -> "1x1degree". Do not use "-" here; it invents duplicate terms.
         - pattern: " "
-          replace: "-"
+          replace: ""
     term_overrides:
       tracking_id:
         "hdl:21.14100/.*":
