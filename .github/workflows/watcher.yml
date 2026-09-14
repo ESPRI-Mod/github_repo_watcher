@@ -55,6 +55,28 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
+      # The registry DBs are not bundled with esgvoc and a fresh runner has none.
+      # Without this step every `type: registry` reference silently yields zero
+      # terms, so the watcher treats the whole project CV as "missing".
+      - name: Install esgvoc registry for ${{ matrix.project }}
+        run: |
+          uv run esgvoc use universe@latest "${{ matrix.project }}@latest"
+
+      - name: Verify esgvoc registry is populated
+        run: |
+          uv run python - <<'EOF'
+          import sys
+
+          import esgvoc.api as ev
+
+          project = "${{ matrix.project }}"
+          collections = ev.get_all_collections_in_project(project)
+          if not collections:
+              sys.exit(f"esgvoc registry for {project} is empty — aborting before it "
+                       f"is mistaken for an empty reference vocabulary.")
+          print(f"esgvoc registry for {project}: {len(collections)} collections")
+          EOF
+
       - name: Configure git identity
         run: |
           git config --global user.name "repo-watcher[bot]"
