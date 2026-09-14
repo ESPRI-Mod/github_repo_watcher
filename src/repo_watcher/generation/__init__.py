@@ -1,5 +1,6 @@
 """Generation: scaffold missing term JSON files in universe and project repos."""
 
+from repo_watcher.generation.audit import audit_multi_step_members, format_member_audit
 from repo_watcher.generation.context import detect_collection_mapping, detect_field_references
 from repo_watcher.generation.pipeline import collect_and_generate
 from repo_watcher.generation.planner import generate_missing_terms
@@ -23,11 +24,13 @@ __all__ = [
     "TermFile",
     "TermRef",
     "TermSkip",
+    "audit_multi_step_members",
     "build_project_link",
     "build_universe_skeleton",
     "collect_and_generate",
     "detect_collection_mapping",
     "detect_field_references",
+    "format_member_audit",
     "generate_missing_terms",
     "write_report",
 ]

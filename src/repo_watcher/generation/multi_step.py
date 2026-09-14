@@ -24,6 +24,7 @@ def handle_multi_step_term(
     report: GenerationReport,
     seen_members: set[tuple[str, str]],
     cv_description: str | None = None,
+    enrich: bool = True,
 ) -> None:
     """Expand a term into member + group + project link artifacts.
 
@@ -31,6 +32,9 @@ def handle_multi_step_term(
     - institution/ium.json + institution/fdu.json (members)
     - organisation/ium-fdu.json with members: ["ium", "fdu"] (group)
     - institution_id/ium-fdu.json project link -> organisation
+
+    Set ``enrich=False`` to skip the ROR API lookups — read-only audits only
+    need to know *which* terms are missing, not to fill them in.
     """
     separator = cfg.get("separator")
     member_descriptor = cfg["member_descriptor"]
@@ -104,9 +108,10 @@ def handle_multi_step_term(
                         skeleton["description"] = member_desc
                     if "acronyms" in skeleton and isinstance(skeleton["acronyms"], list):
                         skeleton["acronyms"] = [drs_name]
-                    ror_enrich_institution(
-                        skeleton, member_id, member_desc, drs_name, fallback_country_desc=cv_description
-                    )
+                    if enrich:
+                        ror_enrich_institution(
+                            skeleton, member_id, member_desc, drs_name, fallback_country_desc=cv_description
+                        )
                 report.universe_to_create.append(TermFile(member_descriptor, member_id, skeleton))
                 valid_members.append(member_id)
 

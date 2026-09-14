@@ -356,3 +356,23 @@ def test_multi_step_falls_back_to_id_split_without_description(tmp_path):
     created = {tf.term_id for tf in report.universe_to_create if tf.descriptor == "institution"}
     assert created == {"ium", "fdu"}
 
+
+def test_format_member_audit_all_clear():
+    from repo_watcher.generation.audit import format_member_audit
+
+    assert format_member_audit(GenerationReport()) == "Composite terms: all members registered."
+
+
+def test_format_member_audit_reports_missing_member_and_group_update():
+    from repo_watcher.generation.audit import format_member_audit
+
+    report = GenerationReport()
+    report.universe_to_create.append(
+        TermFile("institution", "dec", {"drs_name": "DEC", "description": "Department of Energy and Climate"}),
+    )
+    report.universe_to_update.append(
+        FieldChange("organisation", "uq-dec", {"members": (["uq", "uq-dec"], ["dec", "uq", "uq-dec"])}),
+    )
+    text = format_member_audit(report)
+    assert "missing institution/dec.json  (DEC) — Department of Energy and Climate" in text
+    assert "organisation/uq-dec.json  members: add ['dec']" in text

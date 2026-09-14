@@ -21,7 +21,12 @@ import typer
 from repo_watcher.comparison import apply_term_id_transforms, apply_term_overrides, compare_terms
 from repo_watcher.config import CheckConfig, load_checks
 from repo_watcher.domain import ConsistencyResult, ProjectResult, ReportMode
-from repo_watcher.generation import collect_and_generate, write_report
+from repo_watcher.generation import (
+    audit_multi_step_members,
+    collect_and_generate,
+    format_member_audit,
+    write_report,
+)
 from repo_watcher.sources import build_source
 
 app = typer.Typer(
@@ -144,6 +149,10 @@ def project(
         ReportMode, typer.Option(help="Report mode: missing_in_ref (default), missing_in_src, or both.")
     ] = ReportMode.missing_in_ref,
     detail: Annotated[bool, typer.Option("--detail", help="Show per-source breakdown.")] = False,
+    universe_repo: Annotated[
+        Path,
+        typer.Option(help="Path to local WCRP-universe repo, for the composite-member audit."),
+    ] = Path("../WCRP-universe"),
 ) -> None:
     """Run all checks for a project and show a unified report."""
     checks = load_checks(config)
@@ -159,6 +168,19 @@ def project(
 
     typer.echo()
     typer.echo(proj_result.format_report(mode=mode, detail=detail))
+
+    # The term diff above compares ids only, so it is blind to composite terms
+    # whose members are missing from the universe (institution_id "UQ-DEC" is
+    # registered, yet institution/dec.json may not exist). Audit those directly.
+    if any(c.multi_step_terms for c in matching):
+        typer.echo()
+        if not universe_repo.is_dir():
+            typer.echo(f"Skipping composite-member audit: universe repo not found at {universe_repo}")
+        else:
+            audit = audit_multi_step_members(matching, universe_repo)
+            text = format_member_audit(audit)
+            colour = typer.colors.GREEN if not audit.has_work else typer.colors.YELLOW
+            typer.echo(typer.style(text, fg=colour))
 
 
 @app.command()
