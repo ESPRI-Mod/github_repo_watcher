@@ -129,18 +129,7 @@ def collect_and_generate(
         msg = "No source repo path available for generation."
         raise ValueError(msg)
 
-    if merged.excludes:
-        all_missing = _apply_exclusions(all_missing, merged.excludes)
-
-    if collections_filter:
-        all_missing = {t for t in all_missing if t.collection in collections_filter}
-
-    update_terms = identify_field_updates(all_missing, all_ref_not_source) or None
-
-    if not all_missing and not update_terms and not merged.metadata_profile:
-        return GenerationReport()
-
-    # Extract source term data for prefill
+    # Extract source term data for prefill and multi-step decomposition
     source_term_data: dict[str, dict[str, dict]] = {}
     extract_collections: set[str] = {t.collection for t in all_missing}
     extract_collections.update(merged.source_prefill.keys())
@@ -155,6 +144,27 @@ def collect_and_generate(
             data = extract_term_data(cv_dir, chk.project, collections=list(extract_collections), cv_format=cv_format)
             for col, terms in data.items():
                 source_term_data.setdefault(col, {}).update(terms)
+
+    # A composite id such as institution_id "UQ-DEC" decomposes into member
+    # terms that the diff can never see: the composite itself is registered, so
+    # it never shows up as missing, yet its member "dec" may still be absent
+    # from the universe. Sweep multi-step collections in full instead of only
+    # where the diff fired. Only terms carrying community CV data are swept —
+    # the CV description is what says how many members an id really has.
+    for collection in merged.multi_step_terms:
+        for term_name in source_term_data.get(collection, {}):
+            all_missing.add(Term(name=term_name, collection=collection))
+
+    if merged.excludes:
+        all_missing = _apply_exclusions(all_missing, merged.excludes)
+
+    if collections_filter:
+        all_missing = {t for t in all_missing if t.collection in collections_filter}
+
+    update_terms = identify_field_updates(all_missing, all_ref_not_source) or None
+
+    if not all_missing and not update_terms and not merged.metadata_profile:
+        return GenerationReport()
 
     report = generate_missing_terms(
         missing_terms=all_missing,

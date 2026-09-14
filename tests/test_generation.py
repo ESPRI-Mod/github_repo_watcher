@@ -275,3 +275,84 @@ def test_format_report_shows_skipped():
     text = report.format_report()
     assert "Skipped (1)" in text
     assert "unknown_col/term1: no mapping" in text
+
+
+def _multi_step_report(tmp_path, term_name, cv_description, *, existing_institutions=()):
+    """Run handle_multi_step_term against a minimal universe and return the report."""
+    import repo_watcher.generation.multi_step as multi_step
+
+    universe = tmp_path / "universe"
+    (universe / "institution").mkdir(parents=True)
+    (universe / "organisation").mkdir(parents=True)
+    # Sample terms so build_universe_skeleton can discover fields.
+    (universe / "institution" / "sample.json").write_text(
+        json.dumps({"id": "sample", "type": "institution", "drs_name": "", "description": ""}),
+    )
+    (universe / "organisation" / "sample.json").write_text(
+        json.dumps({"id": "sample", "type": "organisation", "drs_name": "", "members": [], "description": ""}),
+    )
+    for inst in existing_institutions:
+        (universe / "institution" / f"{inst}.json").write_text(
+            json.dumps({"id": inst, "type": "institution", "drs_name": inst.upper(), "description": ""}),
+        )
+
+    original = multi_step.ror_enrich_institution
+    multi_step.ror_enrich_institution = lambda *a, **k: None
+    try:
+        report = GenerationReport()
+        multi_step.handle_multi_step_term(
+            Term(name=term_name, collection="institution_id"),
+            term_name.lower(),
+            {"separator": "-", "member_descriptor": "institution", "group_descriptor": "organisation"},
+            universe,
+            [],
+            report,
+            set(),
+            cv_description=cv_description,
+        )
+    finally:
+        multi_step.ror_enrich_institution = original
+    return report
+
+
+def _members_of(report, term_id):
+    for tf in report.universe_to_create:
+        if tf.descriptor == "organisation" and tf.term_id == term_id:
+            return tf.content["members"]
+    return None
+
+
+def test_multi_step_splits_when_description_lists_members(tmp_path):
+    """"UQ [...]; DEC [...]" is two institutions, so both are registered."""
+    report = _multi_step_report(
+        tmp_path,
+        "UQ-DEC",
+        "UQ [University of Queensland, Brisbane, Australia]; "
+        "DEC [Department of Energy and Climate, Brisbane, Australia]",
+    )
+    created = {tf.term_id for tf in report.universe_to_create if tf.descriptor == "institution"}
+    assert created == {"uq", "dec"}
+    assert sorted(_members_of(report, "uq-dec")) == ["dec", "uq"]
+
+
+def test_multi_step_keeps_single_entity_whose_id_contains_the_separator(tmp_path):
+    """A plain comma-separated description means one institution, hyphen notwithstanding."""
+    report = _multi_step_report(
+        tmp_path,
+        "NIMS-KMA",
+        "National Institute of Meteorological Sciences, Korea Meteorological Administration, "
+        "Seogwipo-si, Republic of Korea",
+    )
+    created = {tf.term_id for tf in report.universe_to_create if tf.descriptor == "institution"}
+    assert created == {"nims-kma"}
+    assert "nims" not in created
+    assert "kma" not in created
+    assert _members_of(report, "nims-kma") == ["nims-kma"]
+
+
+def test_multi_step_falls_back_to_id_split_without_description(tmp_path):
+    """With no CV description to go on, splitting the id is still the best guess."""
+    report = _multi_step_report(tmp_path, "IUM-FDU", None)
+    created = {tf.term_id for tf in report.universe_to_create if tf.descriptor == "institution"}
+    assert created == {"ium", "fdu"}
+

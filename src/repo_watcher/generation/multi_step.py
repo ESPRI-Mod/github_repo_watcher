@@ -36,16 +36,25 @@ def handle_multi_step_term(
     member_descriptor = cfg["member_descriptor"]
     group_descriptor = cfg["group_descriptor"]
 
-    # Split into atomic members
-    if separator:
-        members = [m.lower() for m in term_id.split(separator)]
-    else:
-        members = [term_id]
-
-    # Parse per-member descriptions from composite CV description
+    # Parse per-member descriptions from composite CV description.
+    # The description is authoritative for *how many* members there are:
+    # "UQ [University of Queensland...]; DEC [Department of Energy...]" is two
+    # institutions, while "National Institute of Meteorological Sciences, Korea
+    # Meteorological Administration, Seogwipo-si, Republic of Korea" is one --
+    # even though both ids contain a "-". Splitting the id would wrongly shred
+    # NIMS-KMA, CNR-ISAC, SENAMHI-PER and friends into pieces that are not
+    # institutions at all.
     member_descriptions: dict[str, str] = {}
     if cv_description:
         member_descriptions = parse_member_descriptions(term.name, cv_description, separator or "")
+
+    if member_descriptions:
+        members = list(member_descriptions)
+    elif separator:
+        # No CV description to go on — fall back to splitting the id.
+        members = [m.lower() for m in term_id.split(separator)]
+    else:
+        members = [term_id]
 
     # Step 1: member_descriptor — one file per atomic member
     # Members that already exist as a group_descriptor (e.g. an organisation)
@@ -77,12 +86,24 @@ def handle_multi_step_term(
                 # ROR enrichment for institution members
                 if member_descriptor == "institution":
                     member_desc = member_descriptions.get(member_id)
-                    drs_name = member_id.upper()
+                    # Recover the original casing of this member from the CV key,
+                    # e.g. member "dec" of "UQ-DEC" -> "DEC", and the whole of
+                    # "NIMS-KMA" when the id is a single entity.
+                    drs_name = term.name if member_id == term_id else member_id.upper()
                     if separator:
                         for part in term.name.split(separator):
                             if part.lower() == member_id:
                                 drs_name = part
                                 break
+                    # Seed what the CV already tells us. ROR overwrites these on a
+                    # confident match, but a failed lookup must not leave the term
+                    # blank when the acronym and description are known.
+                    if "drs_name" in skeleton:
+                        skeleton["drs_name"] = drs_name
+                    if member_desc and "description" in skeleton:
+                        skeleton["description"] = member_desc
+                    if "acronyms" in skeleton and isinstance(skeleton["acronyms"], list):
+                        skeleton["acronyms"] = [drs_name]
                     ror_enrich_institution(
                         skeleton, member_id, member_desc, drs_name, fallback_country_desc=cv_description
                     )
