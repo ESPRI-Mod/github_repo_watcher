@@ -208,6 +208,12 @@ checks:
       activity_id:
         - "^input4mip$"
     term_overrides:
+      # The community CV spells this "input4MIPs", but universe and registry
+      # both hold it as the singular "input4mip". Link to the existing term
+      # instead of minting a plural duplicate.
+      activity_id:
+        "input4MIPs":
+          universe_term: input4mip
       tracking_id:
         "hdl:21.14100/.*":
           universe_term: prefuuid
