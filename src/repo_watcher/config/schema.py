@@ -85,6 +85,9 @@ class CheckConfig:
     source_prefill: dict[str, dict[str, str]] | None = None
     # Project-specific metadata sync run after generation (e.g. "cordex_cmip6")
     metadata_profile: str | None = None
+    # Collections still compared (reported) but never generated, e.g. ones another
+    # automation owns (the EMD sync writes CMIP7 source and grid_label)
+    generation_skip_collections: list[str] | None = None
 
 
 @dataclass
@@ -102,3 +105,4 @@ class MergedConfig:
     multi_step_terms: dict[str, dict] = field(default_factory=dict)
     source_prefill: dict[str, dict[str, str]] = field(default_factory=dict)
     metadata_profile: str | None = None
+    generation_skip_collections: set[str] = field(default_factory=set)

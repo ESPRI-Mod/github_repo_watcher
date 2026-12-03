@@ -159,6 +159,9 @@ def collect_and_generate(
     if merged.excludes:
         all_missing = _apply_exclusions(all_missing, merged.excludes)
 
+    if merged.generation_skip_collections:
+        all_missing = {t for t in all_missing if t.collection not in merged.generation_skip_collections}
+
     if collections_filter:
         all_missing = {t for t in all_missing if t.collection in collections_filter}
 

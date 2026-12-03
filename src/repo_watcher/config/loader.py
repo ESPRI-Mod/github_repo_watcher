@@ -44,4 +44,6 @@ def merge_check_configs(checks: list[CheckConfig]) -> MergedConfig:
             merged.source_prefill.update(chk.source_prefill)
         if chk.metadata_profile:
             merged.metadata_profile = chk.metadata_profile
+        if chk.generation_skip_collections:
+            merged.generation_skip_collections.update(chk.generation_skip_collections)
     return merged

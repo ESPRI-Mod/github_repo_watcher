@@ -321,6 +321,13 @@ checks:
     generation_defaults:
       grid_label:
         region: "global"
+    # The EMD sync (Essential-Model-Documentation) already PRs these into
+    # WCRP-universe (model, grid) and CMIP7-CVs (source, grid_label), with its
+    # own exclusions (e.g. g015, g285). Report differences, never generate them.
+    # Merged per project, so this applies to every cmip7 check.
+    generation_skip_collections:
+      - source
+      - grid_label
 
   # ──────────────────────────────────────────────────────────
   # Obs4REF: main branch vs registry

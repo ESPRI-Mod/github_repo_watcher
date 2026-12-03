@@ -426,3 +426,14 @@ def test_universe_strings_are_ascii_latex_encoded_and_noop_updates_dropped():
     assert [(fc.term_id, fc.changes) for fc in report.universe_to_update] == [
         ("real", {"description": ("old text", "new - text")}),
     ]
+
+
+def test_merge_unions_generation_skip_collections():
+    from repo_watcher.config.loader import merge_check_configs
+    from repo_watcher.config.schema import CheckConfig
+
+    def check(name: str, skip: list[str] | None) -> CheckConfig:
+        return CheckConfig(name=name, source={}, reference={}, project="p", generation_skip_collections=skip)
+
+    merged = merge_check_configs([check("a", ["source"]), check("b", None), check("c", ["grid_label"])])
+    assert merged.generation_skip_collections == {"source", "grid_label"}
