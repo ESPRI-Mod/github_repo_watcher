@@ -11,6 +11,9 @@ and are planned into the esgvoc-format project branch and the Universe:
   to (union across projects), never reduced. The project term is only written when the
   CORDEX-CMIP6 value differs from Universe. Identical copies already in the project are kept.
 - When Universe lists activities that CORDEX-CMIP6 does not, a notice asks for a manual check.
+- The profile never creates terms: creating missing Universe terms and project links is the
+  generic step's job. A term with no Universe or project file (on disk or planned) is skipped
+  with a notice, so a gap in the generic step is reported instead of producing a dangling link.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from typing import Any
 
 from repo_watcher.generation.context import CONTEXT_FILENAME
 from repo_watcher.generation.planner import _find_term_file_by_id
-from repo_watcher.generation.report import ContextChange, FieldChange, GenerationReport, TermFile
+from repo_watcher.generation.report import ContextChange, FieldChange, GenerationReport
 
 PROJECT_BRANCH = "esgvoc_dev"
 PROPERTY_BASE = "https://esgvoc.ipsl.fr/property"
@@ -91,6 +94,13 @@ def reconcile(conventional_repo: Path, universe_repo: Path, project_repo: Path, 
     for collection, terms in _desired_project_fields(conventional_repo).items():
         written: set[str] = set()
         for term_id, fields in terms.items():
+            absent = _absent_repos(report, universe_repo, project_repo, collection, term_id)
+            if absent:
+                report.notices.append(
+                    f"{collection}/{term_id}: no {' or '.join(absent)} term on disk or planned, so its "
+                    "CORDEX-CMIP6 metadata was not synced. The generic step should have planned it; check why.",
+                )
+                continue
             universe_values = {}
             if collection in SHARED_FIELDS:
                 field = SHARED_FIELDS[collection]
@@ -163,6 +173,29 @@ def _find_planned(items: list, descriptor: str, term_id: str) -> Any:
     return next((item for item in items if (item.descriptor, item.term_id) == (descriptor, term_id)), None)
 
 
+def _absent_repos(
+    report: GenerationReport,
+    universe_repo: Path,
+    project_repo: Path,
+    collection: str,
+    term_id: str,
+) -> list[str]:
+    """Return which of "Universe" / "project" has the term neither on disk nor planned."""
+    descriptor = TERM_TYPES[collection]
+    absent = []
+    if (
+        _find_planned(report.universe_to_create, descriptor, term_id) is None
+        and _find_term_file(universe_repo / descriptor, term_id) is None
+    ):
+        absent.append("Universe")
+    if (
+        _find_planned(report.project_to_create, collection, term_id) is None
+        and _find_term_file(project_repo / collection, term_id) is None
+    ):
+        absent.append("project")
+    return absent
+
+
 def _plan_universe_field(
     report: GenerationReport,
     universe_repo: Path,
@@ -173,8 +206,7 @@ def _plan_universe_field(
 ) -> Any:
     """Fill (or, for activity_participation, union) a Universe field; return its resulting value.
 
-    A Universe term that neither exists nor is planned must be created before the project term
-    can resolve, so it is assumed to get the CORDEX-CMIP6 value (same rule as the project script).
+    The term is known to exist on disk or to be planned (see ``_absent_repos``).
     """
     planned = _find_planned(report.universe_to_create, descriptor, term_id)
     update = on_disk = None
@@ -182,8 +214,6 @@ def _plan_universe_field(
         current = planned.content.get(field)
     else:
         path = _find_term_file(universe_repo / descriptor, term_id)
-        if path is None:
-            return project_value
         on_disk = json.loads(path.read_text()).get(field)
         update = _find_planned(report.universe_to_update, descriptor, term_id)
         current = update.changes[field][1] if update is not None and field in update.changes else on_disk
@@ -216,12 +246,11 @@ def _plan_project_term(
     """Plan the project term's field changes; return them and the fields the term will contain."""
     planned = _find_planned(report.project_to_create, collection, term_id)
     if planned is not None:
-        content = planned.content
+        current = planned.content
     else:
         path = _find_term_file(project_repo / collection, term_id)
-        content = json.loads(path.read_text()) if path is not None else None
+        current = json.loads(path.read_text())
 
-    current = content if content is not None else {}
     changes: dict[str, tuple[Any, Any]] = {}
     for field, value in fields.items():
         # Shared fields are only written to the project when they differ from Universe.
@@ -232,18 +261,16 @@ def _plan_project_term(
 
     if changes:
         report.changed_by["project"].add("metadata_profile")
-    if changes and planned is None and content is not None:
+    if changes and planned is None:
         # Existing file: record field changes; the writer merges them (None removes a field).
         report.project_to_update.append(FieldChange(collection, term_id, changes))
     elif changes:
-        if content is None:
-            content = {"@context": CONTEXT_FILENAME, "id": term_id, "type": TERM_TYPES[collection]}
-            report.project_to_create.append(TermFile(collection, term_id, content))
+        # Link planned by the generic step: fill it in place.
         for field, (_old, new) in changes.items():
             if new is None:
-                content.pop(field, None)
+                current.pop(field, None)
             else:
-                content[field] = new
+                current[field] = new
     present = {f for f, v in fields.items() if v is not None and (f in current or f in changes)}
     return changes, present
 
