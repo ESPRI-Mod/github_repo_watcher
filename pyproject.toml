@@ -8,6 +8,7 @@ dependencies = [
     "esgvoc>=7.3.0",
     "gitpython>=3.1.45",
     "prefect[github]",
+    "pylatexenc>=2.10",
     "pyyaml>=6.0.2",
     "requests>=2.32.5",
     "typer>=0.12.0",

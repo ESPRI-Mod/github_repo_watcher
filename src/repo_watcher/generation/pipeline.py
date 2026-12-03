@@ -17,10 +17,11 @@ from repo_watcher.config.schema import MergedConfig
 from repo_watcher.config.loader import merge_check_configs
 from repo_watcher.domain import Term
 from repo_watcher.extraction import extract_term_data
+from repo_watcher.generation.ascii_latex import to_ascii_latex_recursive
 from repo_watcher.generation.context import detect_collection_mapping
 from repo_watcher.generation.cordex_cmip6 import apply_cordex_cmip6_profile
 from repo_watcher.generation.planner import generate_missing_terms
-from repo_watcher.generation.report import GenerationReport
+from repo_watcher.generation.report import FieldChange, GenerationReport, TermFile
 from repo_watcher.sources import build_source
 
 
@@ -181,6 +182,7 @@ def collect_and_generate(
         update_terms=update_terms,
         term_id_transforms=merged.term_id_transforms or None,
     )
+    _encode_universe_strings(report)
     if report.universe_to_create or report.universe_to_update:
         report.changed_by["universe"].add("generic")
     if report.project_to_create:
@@ -188,7 +190,33 @@ def collect_and_generate(
 
     if merged.metadata_profile == "cordex_cmip6":
         apply_cordex_cmip6_profile(source_check_repos, universe_repo, report)
+        _encode_universe_strings(report)
+        if not (report.universe_to_create or report.universe_to_update):
+            report.changed_by["universe"].clear()
     elif merged.metadata_profile:
         msg = f"Unknown metadata profile: {merged.metadata_profile!r}"
         raise ValueError(msg)
     return report
+
+
+def _encode_universe_strings(report: GenerationReport) -> None:
+    """Convert every string planned for the universe to ASCII with LaTeX-encoded characters.
+
+    The universe CI rejects any string that ``to_ascii_latex`` would change, and the
+    registry already holds converted values. Source CVs carry the raw text
+    ("climate–carbon"), so an update that only differs by that conversion is a
+    no-op: applying it would undo the universe's conversion. Those are dropped.
+    """
+    report.universe_to_create[:] = [
+        TermFile(tf.descriptor, tf.term_id, to_ascii_latex_recursive(tf.content)) for tf in report.universe_to_create
+    ]
+    updates = []
+    for fc in report.universe_to_update:
+        changes = {}
+        for field, (old, new) in fc.changes.items():
+            encoded = to_ascii_latex_recursive(new)
+            if encoded != old:
+                changes[field] = (old, encoded)
+        if changes:
+            updates.append(FieldChange(fc.descriptor, fc.term_id, changes))
+    report.universe_to_update[:] = updates

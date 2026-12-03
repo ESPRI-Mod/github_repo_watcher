@@ -402,3 +402,27 @@ def test_format_member_audit_reports_missing_member_and_group_update():
     text = format_member_audit(report)
     assert "missing institution/dec.json  (DEC) — Department of Energy and Climate" in text
     assert "organisation/uq-dec.json  members: add ['dec']" in text
+
+
+# ── universe ASCII/LaTeX encoding ──────────────────────────
+
+
+def test_universe_strings_are_ascii_latex_encoded_and_noop_updates_dropped():
+    from repo_watcher.generation.pipeline import _encode_universe_strings
+
+    report = GenerationReport(
+        universe_to_create=[TermFile("model", "new", {"id": "new", "description": "1/4° grid – CO₂, Météo"})],
+        universe_to_update=[
+            # Only differs from the universe by the en dash: a no-op once encoded
+            FieldChange("model", "same", {"description": ("climate-carbon", "climate–carbon")}),
+            FieldChange("model", "real", {"description": ("old text", "new – text")}),
+        ],
+    )
+    _encode_universe_strings(report)
+
+    assert report.universe_to_create[0].content["description"] == (
+        "1/4{\\textdegree} grid - CO\\ensuremath{_2}, M\\'et\\'eo"
+    )
+    assert [(fc.term_id, fc.changes) for fc in report.universe_to_update] == [
+        ("real", {"description": ("old text", "new - text")}),
+    ]
