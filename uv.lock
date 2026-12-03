@@ -476,7 +476,7 @@ wheels = [
 
 [[package]]
 name = "esgvoc"
-version = "6.1.0"
+version = "7.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "idna" },
@@ -491,9 +491,9 @@ dependencies = [
     { name = "toml" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/04/a9/62f4a8eabf05f4c1331445d4d3d09d3d31102c50579b3902aac439282a4c/esgvoc-6.1.0.tar.gz", hash = "sha256:4ce6f3735b3637d6b3390ea78aab670d587644e61872ec7bc15c82edd69950a9", size = 5683477, upload-time = "2026-09-10T17:25:42.455Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ae/21/8002147da4578b8aa9183f71933bcd72e80cab5d195187f7fe71634d82a7/esgvoc-7.3.0.tar.gz", hash = "sha256:89c99d77f25c709f1b9984a8f100addb155b03f92201571dca4c3adae66ca887", size = 5713471, upload-time = "2026-11-17T10:05:22.323Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/24/ef/3d12a05080083127ba019d0a045b8ce5cbda89dae5148335bc0a1e092b46/esgvoc-6.1.0-py3-none-any.whl", hash = "sha256:e27e6ec99bd262ae07fa520b78c7c0182632d9b0cbd386bf4a44772450ec951d", size = 249231, upload-time = "2026-09-10T17:25:40.374Z" },
+    { url = "https://files.pythonhosted.org/packages/98/54/f56f5db9559472f4da142c1acf3f8867d1cf5480a514493773919fd45535/esgvoc-7.3.0-py3-none-any.whl", hash = "sha256:d707e6249970ba6a13c77c0bda35389d58838702a30f9450c4265ff1ad97a579", size = 259648, upload-time = "2026-11-17T10:05:20.936Z" },
 ]
 
 [[package]]
@@ -575,7 +575,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "esgvoc", specifier = ">=6.1.0" },
+    { name = "esgvoc", specifier = ">=7.3.0" },
     { name = "gitpython", specifier = ">=3.1.45" },
     { name = "prefect", extras = ["github"] },
     { name = "pyyaml", specifier = ">=6.0.2" },

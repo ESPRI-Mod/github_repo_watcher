@@ -5,7 +5,7 @@ description = "Consistency checker for WCRP climate vocabulary repositories agai
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "esgvoc>=6.1.0",
+    "esgvoc>=7.3.0",
     "gitpython>=3.1.45",
     "prefect[github]",
     "pyyaml>=6.0.2",
