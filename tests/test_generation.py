@@ -241,6 +241,32 @@ def test_write_report_updates_preserve_other_fields(tmp_path):
     assert updated["extra"] == "keep"
 
 
+def test_write_report_update_keeps_file_indent(tmp_path):
+    universe = _make_universe(tmp_path, "model")
+    path = universe / "model" / "gn.json"
+    path.write_text(json.dumps({"id": "gn", "description": "old"}, indent=2) + "\n")
+    report = GenerationReport(
+        universe_to_update=[FieldChange("model", "gn", {"description": ("old", "new")})],
+    )
+    write_report(report, universe_repo=universe)
+    assert path.read_text() == json.dumps({"id": "gn", "description": "new"}, indent=2) + "\n"
+
+
+def test_write_report_new_file_follows_folder_indent(tmp_path):
+    universe = _make_universe(tmp_path, "model")
+    (universe / "model" / "a.json").write_text(json.dumps({"id": "a"}, indent=4) + "\n")
+    report = GenerationReport(universe_to_create=[TermFile("model", "new", {"id": "new"})])
+    write_report(report, universe_repo=universe)
+    assert (universe / "model" / "new.json").read_text() == json.dumps({"id": "new"}, indent=4) + "\n"
+
+
+def test_write_report_new_file_in_empty_folder_uses_default_indent(tmp_path):
+    universe = _make_universe(tmp_path, "model")
+    report = GenerationReport(universe_to_create=[TermFile("model", "new", {"id": "new"})])
+    write_report(report, universe_repo=universe)
+    assert (universe / "model" / "new.json").read_text() == json.dumps({"id": "new"}, indent=2) + "\n"
+
+
 # ── format_report ──────────────────────────────────────────
 
 
