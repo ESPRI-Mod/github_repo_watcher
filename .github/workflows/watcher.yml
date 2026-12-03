@@ -77,6 +77,36 @@ jobs:
           print(f"esgvoc registry for {project}: {len(collections)} collections")
           EOF
 
+      # When the pinned esgvoc falls behind the registry, `@latest` either
+      # resolves to an older snapshot it can read (esgvoc >= 7: a stale
+      # reference, no error) or installs one it cannot (esgvoc < 7: terms
+      # fail to load or are misread). Both mean esgvoc must be bumped.
+      - name: Verify esgvoc registry snapshots are the newest and compatible
+        run: |
+          uv run python - <<'EOF'
+          import sys
+
+          import esgvoc
+          from esgvoc.core.db_fetcher import DBFetcher
+          from esgvoc.core.service.user_state import UserState
+
+          fetcher = DBFetcher()
+          state = UserState.load()
+          problems = []
+          for project_id in ("universe", "${{ matrix.project }}"):
+              newest = fetcher.list_versions(project_id)[0]
+              active = state.get_active(project_id)
+              print(f"{project_id}: active {active}, newest published {newest}")
+              if active != newest:
+                  problems.append(f"{project_id} {active} is not the newest ({newest})")
+              compatible, reason = fetcher.check_compatibility(fetcher.get_snapshot(project_id, active))
+              if not compatible:
+                  problems.append(f"{project_id} {active}: {reason}")
+          if problems:
+              sys.exit(f"esgvoc {esgvoc.__version__} registry snapshots are unusable: "
+                       f"{'; '.join(problems)}. Bump esgvoc in pyproject.toml.")
+          EOF
+
       - name: Configure git identity
         run: |
           git config --global user.name "repo-watcher[bot]"
