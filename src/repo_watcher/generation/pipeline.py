@@ -24,6 +24,11 @@ from repo_watcher.generation.planner import generate_missing_terms
 from repo_watcher.generation.report import FieldChange, GenerationReport, TermFile
 from repo_watcher.sources import build_source
 
+# metadata_profile name -> function adding the profile's changes to a GenerationReport
+METADATA_PROFILES = {
+    "cordex_cmip6": apply_cordex_cmip6_profile,
+}
+
 
 def collect_and_generate(
     checks: list,
@@ -191,14 +196,15 @@ def collect_and_generate(
     if report.project_to_create:
         report.changed_by["project"].add("generic")
 
-    if merged.metadata_profile == "cordex_cmip6":
-        apply_cordex_cmip6_profile(source_check_repos, universe_repo, report)
+    if merged.metadata_profile:
+        profile = METADATA_PROFILES.get(merged.metadata_profile)
+        if profile is None:
+            msg = f"Unknown metadata profile: {merged.metadata_profile!r} (available: {', '.join(METADATA_PROFILES)})"
+            raise ValueError(msg)
+        profile(source_check_repos, universe_repo, report)
         _encode_universe_strings(report)
         if not (report.universe_to_create or report.universe_to_update):
             report.changed_by["universe"].clear()
-    elif merged.metadata_profile:
-        msg = f"Unknown metadata profile: {merged.metadata_profile!r}"
-        raise ValueError(msg)
     return report
 
 

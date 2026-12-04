@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from repo_watcher.generation.context import CONTEXT_FILENAME
-from repo_watcher.generation.planner import _find_term_file_by_id
+from repo_watcher.generation.planner import find_term_file_by_id
 from repo_watcher.generation.report import ContextChange, FieldChange, GenerationReport
 
 PROJECT_BRANCH = "esgvoc_dev"
@@ -166,7 +166,7 @@ def _find_term_file(directory: Path, term_id: str) -> Path | None:
     path = directory / f"{term_id}.json"
     if path.is_file():
         return path
-    return _find_term_file_by_id(directory, term_id) if directory.is_dir() else None
+    return find_term_file_by_id(directory, term_id) if directory.is_dir() else None
 
 
 def _find_planned(items: list, descriptor: str, term_id: str) -> Any:
