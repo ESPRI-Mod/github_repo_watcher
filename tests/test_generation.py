@@ -437,3 +437,35 @@ def test_merge_unions_generation_skip_collections():
 
     merged = merge_check_configs([check("a", ["source"]), check("b", None), check("c", ["grid_label"])])
     assert merged.generation_skip_collections == {"source", "grid_label"}
+
+
+def test_skeleton_samples_the_richest_linked_term(tmp_path):
+    universe = _make_universe(tmp_path, "source", {
+        "a-model": {"id": "a-model", "type": "source", "model_component": {}, "release_year": "2020"},
+        "ds-sparse": {"id": "ds-sparse", "type": "source", "label": "ds-sparse"},
+        "ds-rich": {"id": "ds-rich", "type": "source", "authors": [{"name": "x"}], "contact": "c", "mip_era": "CMIP7"},
+    })
+    # Without linked ids: first file of the descriptor (a climate model)
+    assert "model_component" in build_universe_skeleton(universe, "source", "new")
+    # With the project's linked ids: the richest of them, so the dataset shape
+    skeleton = build_universe_skeleton(universe, "source", "new", ["ds-sparse", "ds-rich", "not-there"])
+    assert skeleton == {
+        "@context": "000_context.jsonld", "id": "new", "type": "source", "authors": [], "contact": "", "mip_era": "",
+    }
+
+
+def test_prefill_lowercases_ids_but_not_free_text_named_like_a_collection(tmp_path):
+    from repo_watcher.generation.prefill import prefill_from_cv_data
+
+    universe = _make_universe(tmp_path, "source")
+    skeleton = {"id": "ds", "contact": "", "mip_era": ""}
+    prefill_from_cv_data(
+        skeleton=skeleton, term_name="DS", collection="source_id", descriptor="source",
+        universe_repo=universe, project_name="p", field_refs={},
+        # input4MIPs has "contact" and "mip_era" collections, so both names look like references
+        collection_mapping={"contact": "contact", "mip_era": "mip_era"},
+        cv_data={"contact": "Jane Doe (jane@example.org)", "mip_era": "CMIP7"},
+        cv_original_key="DS", source_prefill=None, planned_ids=set(),
+    )
+    assert skeleton["contact"] == "Jane Doe (jane@example.org)"
+    assert skeleton["mip_era"] == "cmip7"

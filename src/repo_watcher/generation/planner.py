@@ -38,6 +38,16 @@ def find_term_file_by_id(directory: Path, term_id: str) -> Path | None:
     return None
 
 
+def _linked_term_ids(project_repos: list[Path], collection: str) -> list[str]:
+    """Return the term ids the project repos already have in *collection*."""
+    return [
+        f.stem
+        for repo in project_repos
+        if (repo / collection).is_dir()
+        for f in sorted((repo / collection).glob("*.json"))
+    ]
+
+
 def generate_missing_terms(
     missing_terms: set[Term],
     universe_repo: Path,
@@ -84,6 +94,8 @@ def generate_missing_terms(
             known_values.setdefault(key, {})[term.field] = term.value
 
     seen_members: set[tuple[str, str]] = set()
+    # collection -> ids the project repos already link (template for new universe terms)
+    linked_ids: dict[str, list[str]] = {}
 
     for term in unique_terms.values():
         descriptor = mapping.get(term.collection)
@@ -142,7 +154,9 @@ def generate_missing_terms(
                     TermSkip(term.collection, term_id, f"universe descriptor dir '{descriptor}' not found")
                 )
                 continue
-            skeleton = build_universe_skeleton(universe_repo, descriptor, term_id)
+            if term.collection not in linked_ids:
+                linked_ids[term.collection] = _linked_term_ids(project_repos, term.collection)
+            skeleton = build_universe_skeleton(universe_repo, descriptor, term_id, linked_ids[term.collection])
             field_refs = detect_field_references(universe_repo, descriptor)
             # Pre-populate with known values from field-level terms
             field_values = known_values.get((term.collection, term.name), {})
