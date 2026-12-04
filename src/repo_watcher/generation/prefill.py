@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -61,9 +62,11 @@ def prefill_from_cv_data(
         # Skip when skeleton expects a dict but CV provides a scalar
         if target_field in skeleton and isinstance(skeleton[target_field], dict) and not isinstance(value, dict):
             continue
-        # Determine if this field is a cross-reference
+        # Determine if this field is a cross-reference. The name-based guess (e.g. a
+        # project collection called "contact") is only trusted when the values look like
+        # ids: free text such as "Jane Doe (jane@example.org)" is never one.
         ref_descriptor = _resolve_ref_descriptor(target_field, field_refs, collection_mapping)
-        is_id_field = ref_descriptor is not None
+        is_id_field = ref_descriptor is not None and _looks_like_ids(value)
         # Lowercase only ID references (not descriptions, labels, etc.)
         if is_id_field:
             if isinstance(value, str):
@@ -96,6 +99,15 @@ def prefill_from_cv_data(
         skeleton["drs_name"] = cv_original_key
 
     return project_extra_fields
+
+
+_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def _looks_like_ids(value: object) -> bool:
+    """Whether a CV value (string or list of strings) has the shape of term ids."""
+    values = value if isinstance(value, list) else [value]
+    return all(isinstance(v, str) and _ID_PATTERN.match(v) for v in values)
 
 
 def _resolve_ref_descriptor(
