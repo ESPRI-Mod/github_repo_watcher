@@ -55,6 +55,21 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
+      # An expired token once went unnoticed for two months: every run generated
+      # its files and only failed at the final push. Check it before any work.
+      - name: Verify the GitHub token can push to the target repos
+        run: |
+          for REPO in WCRP-CMIP/WCRP-universe "${{ matrix.owner }}/${{ matrix.repo }}"; do
+            if ! PUSH=$(gh api "repos/$REPO" --jq .permissions.push 2>&1); then
+              echo "::error::WATCHER_GITHUB_TOKEN is invalid or expired ($PUSH). Renew it and update the repository secret."
+              exit 1
+            fi
+            if [ "$PUSH" != true ]; then
+              echo "::error::WATCHER_GITHUB_TOKEN cannot push to $REPO. It needs the repo scope and write access."
+              exit 1
+            fi
+          done
+
       # The registry DBs are not bundled with esgvoc and a fresh runner has none.
       # Without this step every `type: registry` reference silently yields zero
       # terms, so the watcher treats the whole project CV as "missing".
@@ -198,13 +213,13 @@ jobs:
 
           git push --force origin "$BRANCH"
 
-          # Create the PR, or refresh title and body of the existing one
-          EXISTING=$(gh pr list --repo WCRP-CMIP/WCRP-universe \
-            --head "$BRANCH" --state open --json number --jq 'length')
-          if [ "$EXISTING" -gt 0 ]; then
-            gh pr edit "$BRANCH" --repo WCRP-CMIP/WCRP-universe \
-              --title "$(cat ../pr/universe_title.txt)" --body-file ../pr/universe_body.md
-            echo "::notice::PR already exists — branch force-pushed, title and body refreshed."
+          # Create the PR, or refresh title and body of the existing one. REST calls,
+          # since `gh pr edit` also needs the read:org scope.
+          NUMBER=$(gh api "repos/WCRP-CMIP/WCRP-universe/pulls?head=WCRP-CMIP:$BRANCH&state=open" --jq '.[0].number // empty')
+          if [ -n "$NUMBER" ]; then
+            gh api -X PATCH "repos/WCRP-CMIP/WCRP-universe/pulls/$NUMBER" --silent \
+              -f title="$(cat ../pr/universe_title.txt)" -F body=@../pr/universe_body.md
+            echo "::notice::PR #$NUMBER already exists — branch force-pushed, title and body refreshed."
             exit 0
           fi
 
@@ -232,12 +247,11 @@ jobs:
 
           git push --force origin "$BRANCH"
 
-          EXISTING=$(gh pr list --repo "${{ matrix.owner }}/${{ matrix.repo }}" \
-            --head "$BRANCH" --state open --json number --jq 'length')
-          if [ "$EXISTING" -gt 0 ]; then
-            gh pr edit "$BRANCH" --repo "${{ matrix.owner }}/${{ matrix.repo }}" \
-              --title "$(cat ../pr/project_title.txt)" --body-file ../pr/project_body.md
-            echo "::notice::PR already exists — branch force-pushed, title and body refreshed."
+          NUMBER=$(gh api "repos/${{ matrix.owner }}/${{ matrix.repo }}/pulls?head=${{ matrix.owner }}:$BRANCH&state=open" --jq '.[0].number // empty')
+          if [ -n "$NUMBER" ]; then
+            gh api -X PATCH "repos/${{ matrix.owner }}/${{ matrix.repo }}/pulls/$NUMBER" --silent \
+              -f title="$(cat ../pr/project_title.txt)" -F body=@../pr/project_body.md
+            echo "::notice::PR #$NUMBER already exists — branch force-pushed, title and body refreshed."
             exit 0
           fi
 
