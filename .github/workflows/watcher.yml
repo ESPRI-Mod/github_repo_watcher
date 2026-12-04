@@ -170,13 +170,16 @@ jobs:
                 echo "Project metadata for **$P** was synced from the conventional CV (metadata profile)."
                 echo "- [ ] Check the synced values against the conventional CV"
               fi
-              if [ "$(jq '.notices | length' summary.json)" -gt 0 ]; then
+              if [ "$(jq ".notices.${REPO} | length" summary.json)" -gt 0 ]; then
                 echo
                 echo "### Notices (manual check needed)"
-                jq -r '.notices[] | "- " + .' summary.json
+                jq -r ".notices.${REPO}[] | \"- \" + ." summary.json
               fi
             } > "pr/${REPO}_body.md"
           done
+          # Also surface notices as run annotations: they matter even on days
+          # when no file changes, hence no PR body, carry them.
+          jq -r '.notices | to_entries[] | .key as $repo | .value[] | "::warning title=\($repo) notice::" + .' summary.json
 
       # ── Create PR for WCRP-universe ───────────────────────
       - name: PR for WCRP-universe

@@ -63,8 +63,9 @@ class GenerationReport:
     universe_existed: list[TermRef] = field(default_factory=list)
     project_existed: list[TermRef] = field(default_factory=list)
     skipped: list[TermSkip] = field(default_factory=list)
-    # Points needing a manual decision (no file change is planned for them)
-    notices: list[str] = field(default_factory=list)
+    # Points needing a manual decision (no file change is planned for them),
+    # per repo whose PR they belong in: "universe" and "project"
+    notices: dict[str, list[str]] = field(default_factory=lambda: {"universe": [], "project": []})
     # Which steps planned changes per repo: "generic" and/or "metadata_profile"
     changed_by: dict[str, set[str]] = field(default_factory=lambda: {"universe": set(), "project": set()})
 
@@ -137,8 +138,9 @@ class GenerationReport:
             for skip in self.skipped:
                 lines.append(f"  {skip.collection}/{skip.term_id}: {skip.reason}")
 
-        if self.notices:
-            lines.append(f"Notices ({len(self.notices)}):")
-            lines.extend(f"  {notice}" for notice in self.notices)
+        for repo, notices in self.notices.items():
+            if notices:
+                lines.append(f"Notices for the {repo} PR ({len(notices)}):")
+                lines.extend(f"  {notice}" for notice in notices)
 
         return "\n".join(lines)

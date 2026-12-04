@@ -10,7 +10,8 @@ and are planned into the esgvoc-format project branch and the Universe:
   ``experiment``): Universe is filled where empty; ``activity_participation`` is appended
   to (union across projects), never reduced. The project term is only written when the
   CORDEX-CMIP6 value differs from Universe. Identical copies already in the project are kept.
-- When Universe lists activities that CORDEX-CMIP6 does not, a notice asks for a manual check.
+- When Universe lists activities that CORDEX-CMIP6 does not, a notice for the Universe PR asks
+  for a manual check, on every run until Universe is fixed.
 - The profile never creates terms: creating missing Universe terms and project links is the
   generic step's job. A term with no Universe or project file (on disk or planned) is skipped
   with a notice, so a gap in the generic step is reported instead of producing a dangling link.
@@ -96,10 +97,11 @@ def reconcile(conventional_repo: Path, universe_repo: Path, project_repo: Path, 
         for term_id, fields in terms.items():
             absent = _absent_repos(report, universe_repo, project_repo, collection, term_id)
             if absent:
-                report.notices.append(
-                    f"{collection}/{term_id}: no {' or '.join(absent)} term on disk or planned, so its "
-                    "CORDEX-CMIP6 metadata was not synced. The generic step should have planned it; check why.",
-                )
+                for repo in absent:
+                    report.notices[repo.lower()].append(
+                        f"{collection}/{term_id}: no {' or '.join(absent)} term on disk or planned, so its "
+                        "CORDEX-CMIP6 metadata was not synced. The generic step should have planned it; check why.",
+                    )
                 continue
             universe_values = {}
             if collection in SHARED_FIELDS:
@@ -114,14 +116,14 @@ def reconcile(conventional_repo: Path, universe_repo: Path, project_repo: Path, 
                 )
             changes, present = _plan_project_term(report, project_repo, collection, term_id, fields, universe_values)
             written |= present
-            if "activity_participation" in changes:
+            # Checked against the Universe value itself, so the notice stays until
+            # Universe is fixed, not only until the project override is merged.
+            if "activity_participation" in universe_values:
                 extra = [
-                    a
-                    for a in universe_values["activity_participation"] or []
-                    if a not in changes["activity_participation"][1]
+                    a for a in universe_values["activity_participation"] or [] if a not in fields["activity_participation"]
                 ]
                 if extra:
-                    report.notices.append(
+                    report.notices["universe"].append(
                         f"source/{term_id}: Universe activity_participation also lists {extra}, which "
                         "CORDEX-CMIP6 does not. Not removed from Universe; check manually whether still needed.",
                     )

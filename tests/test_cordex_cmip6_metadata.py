@@ -103,12 +103,18 @@ def test_project_only_overrides_shared_fields_that_differ_from_universe(repos) -
     updates = {(u.descriptor, u.term_id): u.changes for u in report.project_to_update}
     # Universe union ["CMIP", "DD"] differs from CORDEX ["DD"] -> override, plus a notice
     assert updates[("source_id", "model")]["activity_participation"] == (None, ["DD"])
-    assert report.notices == [
-        "source/model: Universe activity_participation also lists ['CMIP'], which CORDEX-CMIP6 does not. "
-        "Not removed from Universe; check manually whether still needed.",
+    dkrz = (
         "institution_id/dkrz: no Universe or project term on disk or planned, so its CORDEX-CMIP6 metadata "
-        "was not synced. The generic step should have planned it; check why.",
-    ]
+        "was not synced. The generic step should have planned it; check why."
+    )
+    assert report.notices == {
+        "universe": [
+            "source/model: Universe activity_participation also lists ['CMIP'], which CORDEX-CMIP6 does not. "
+            "Not removed from Universe; check manually whether still needed.",
+            dkrz,
+        ],
+        "project": [dkrz],
+    }
     assert updates[("source_id", "model")]["source"] == (None, ["Model (2026)", "Model"])
     assert updates[("source_id", "model")]["license"][1]["id"] == "cordex-cmip6-terms-of-use"
     # Universe equals CORDEX (after filling) -> no override
@@ -151,7 +157,8 @@ def test_term_planned_in_universe_only_is_skipped_not_created(repos) -> None:
     reconcile(conventional, universe, project, report)
 
     assert report.project_to_create == []
-    assert "institution_id/dkrz: no project term on disk or planned" in report.notices[-1]
+    assert "institution_id/dkrz: no project term on disk or planned" in report.notices["project"][-1]
+    assert not any("dkrz" in notice for notice in report.notices["universe"])
 
 
 def test_planned_universe_term_and_link_are_filled(repos) -> None:
@@ -164,7 +171,22 @@ def test_planned_universe_term_and_link_are_filled(repos) -> None:
 
     (link,) = [t for t in report.project_to_create if t.term_id == "dkrz"]
     assert link.content["institution"] == "German Climate Computing Center"
-    assert not any("dkrz" in notice for notice in report.notices)
+    assert not any("dkrz" in notice for notices in report.notices.values() for notice in notices)
+
+
+def test_activity_notice_stays_while_universe_lists_extra_activities(repos) -> None:
+    conventional, universe, project = repos
+    # The project override is already merged, so nothing changes on the project side
+    _write(project / "source_id/model.json", _term("model", "source", activity_participation=["DD"]))
+    _write(universe / "source/model.json", _term("model", "source", activity_participation=["CMIP", "DD"]))
+    report = GenerationReport()
+    reconcile(conventional, universe, project, report)
+
+    assert "activity_participation" not in {
+        f for u in report.project_to_update if u.term_id == "model" for f in u.changes
+    }
+    assert any(n.startswith("source/model: Universe activity_participation also lists ['CMIP']")
+               for n in report.notices["universe"])
 
 
 def test_writer_merges_fields_into_existing_project_files(repos) -> None:
